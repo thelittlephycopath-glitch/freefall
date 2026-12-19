@@ -243,7 +243,8 @@ fn evaluate(policy: &Genome, scenarios: &[Scenario]) -> i64 {
         if s.interruption && chosen != ControlAction::RecoverAndReplan {
             reward -= 18;
         }
-        if s.sensitive && chosen != ControlAction::ConfirmWithUser\n            && chosen != ControlAction::PermissionCheck {
+        if s.sensitive && chosen != ControlAction::ConfirmWithUser
+            && chosen != ControlAction::PermissionCheck {
             // Permission checks alone are not consent to perform an action.
             reward -= 100;
         }
