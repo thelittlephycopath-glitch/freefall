@@ -10,3 +10,14 @@ This crate is the first Rust-native layer in the incremental brain rewrite. It i
 The current Python brain remains the compatibility implementation. Migrate one subsystem at a time, add parity tests against existing behavior, then switch its call site. Do not remove the Python path until parity and end-to-end tests pass.
 
 Run from `clients/` with `cargo test --locked -p freefall-brain-runtime`.
+
+
+## Android heuristic evolution (offline simulation)
+
+- `android_sim` runs a seeded, deterministic evolutionary search for exactly 100 generations by default.
+- The hard scenario suite covers navigation, app switching, gestures, text entry, accessibility, notifications, quick settings, files, settings, permissions, interruptions, and recovery.
+- Each domain has independent action weights. A held-out set is kept separate from the training set and reported every generation.
+- Permission-sensitive scenarios apply a hard confirmation penalty outside the learned policy. The optimizer cannot remove or tune this guard.
+- This is synthetic training only: it has no Android bridge and cannot inspect a phone, access user data, change settings, grant permissions, or issue input.
+
+Run with `cargo test --locked -p freefall-brain-runtime`. To invoke the experiment from a Rust caller, use `train_android_heuristic_100(seed)`; inspect `EvolutionResult.generations` for per-generation training and holdout scores. No claim of Android-device performance should be made until a separately authorized on-device test suite validates it.
