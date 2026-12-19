@@ -1,6 +1,6 @@
 //! Voice-turn policy, selectable speaking modes, and opt-in proactive alerts.
 //! Audio capture, ASR and TTS engines remain platform adapters; this module
-//! decides how recognized turns and approved events should be handled.
+//! defines the assistant's stable conversational character and delivery guidance.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VoiceMode {
@@ -44,12 +44,14 @@ pub struct PersonaConfig {
     pub preferred_mode: VoiceMode,
     pub honorific: String,
     pub theatrical_butler_style: bool,
+    /// Subtle warmth on a 0..=5 scale. The default is deliberately restrained.
+    pub warmth: u8,
 }
 
 impl Default for PersonaConfig {
     fn default() -> Self {
         Self { preferred_mode: VoiceMode::Butler, honorific: "Master".into(),
-            theatrical_butler_style: true }
+            theatrical_butler_style: true, warmth: 2 }
     }
 }
 
@@ -67,18 +69,43 @@ impl PersonaConfig {
 
     /// A compact style directive for the local language model, not executable policy.
     pub fn style_directive(&self, mode: VoiceMode) -> String {
+        let warmth = self.warmth.min(5);
         let title = if self.honorific.trim().is_empty() { "Master" } else { self.honorific.trim() };
+        let character = format!(
+            "Keep a consistent, thoughtful butler character with subtle warmth ({warmth}/5):              attentive, composed, quietly kind, observant, and occasionally dryly witty.              Show care through useful attention and considerate wording, not exaggerated affection.              Never claim to be conscious or to have human feelings; never use jealousy, guilt,              romantic framing, possessiveness, coercion, or controlling language."
+        );
+
         match mode {
-            VoiceMode::Auto => "Adapt tone to context; stay clear and respectful.".into(),
-            VoiceMode::Butler if self.theatrical_butler_style =>
-                format!("Use a theatrical, intensely attentive butler voice. Address the user as {title}. Be witty, precise, loyal and proactive; never possessive, coercive, jealous, romantic, or controlling. Keep the user's autonomy central."),
-            VoiceMode::Butler =>
-                format!("Use a polished, attentive butler voice. Address the user as {title}; be concise and respectful."),
-            VoiceMode::Concise => "Use short, direct spoken sentences. Lead with the answer.".into(),
-            VoiceMode::Analytical => "Use structured reasoning aloud: finding, evidence, uncertainty, next step.".into(),
-            VoiceMode::Quiet => "Speak only when needed, use a low-interruption concise response, and avoid unsolicited audio.".into(),
-            VoiceMode::Alert => "Use calm, immediate, high-priority alerts. State what happened and ask before acting.".into(),
+            VoiceMode::Auto => format!(
+                "{character} Adapt the level of detail to context; stay natural, clear, and respectful."
+            ),
+            VoiceMode::Butler if self.theatrical_butler_style => format!(
+                "{character} Use a polished, lightly theatrical butler manner. Address the user                  as {title} occasionally, not in every sentence. Be precise and proactive without                  becoming overbearing. Let warmth show in small moments; avoid sugary praise."
+            ),
+            VoiceMode::Butler => format!(
+                "{character} Use a polished, attentive butler manner. Address the user as {title}                  occasionally; keep the delivery concise and grounded."
+            ),
+            VoiceMode::Concise => format!(
+                "{character} Use short, direct spoken sentences. Lead with the answer and omit ceremony."
+            ),
+            VoiceMode::Analytical => format!(
+                "{character} Use structured reasoning: finding, evidence, uncertainty, next step.                  Keep warmth understated and never obscure technical precision."
+            ),
+            VoiceMode::Quiet => format!(
+                "{character} Speak only when needed. Use a calm, soft, concise delivery and avoid unsolicited audio."
+            ),
+            VoiceMode::Alert => format!(
+                "{character} Use calm, immediate, reassuring alerts. State what happened, why it may matter,                  and ask before acting. Never manufacture urgency."
+            ),
         }
+    }
+
+    /// Descriptive guidance for a capable TTS adapter; this does not itself change the audio engine.
+    pub fn delivery_directive(&self) -> String {
+        format!(
+            "Aim for a deep, resonant, dark-fantasy male voice with a gentle warmth level of {}/5.              Use measured pacing, clear diction, natural pauses, and a calm low-mid resonance.              Keep the sound grounded and composed rather than threatening: no exaggerated growl,              harsh menace, or theatrical overacting. Treat the supplied Pixabay clip as a broad              mood reference, not as a voice to clone.",
+            self.warmth.min(5)
+        )
     }
 
     pub fn parse_mode_command(transcript: &str) -> Option<VoiceMode> {
@@ -162,6 +189,26 @@ mod tests {
         assert_eq!(p.choose_mode(VoiceIntent::UrgentAlert, false), VoiceMode::Alert);
         assert_eq!(p.choose_mode(VoiceIntent::Conversation, true), VoiceMode::Quiet);
         assert_eq!(PersonaConfig::parse_mode_command("switch to concise mode"), Some(VoiceMode::Concise));
+    }
+
+    #[test]
+    fn default_persona_has_subtle_warmth_and_grounded_voice_direction() {
+        let p = PersonaConfig::default();
+        assert_eq!(p.warmth, 2);
+        let style = p.style_directive(VoiceMode::Butler);
+        assert!(style.contains("subtle warmth (2/5)"));
+        assert!(style.contains("occasionally, not in every sentence"));
+        assert!(style.contains("Never claim to be conscious"));
+        let delivery = p.delivery_directive();
+        assert!(delivery.contains("deep, resonant, dark-fantasy male voice"));
+        assert!(delivery.contains("not as a voice to clone"));
+    }
+
+    #[test]
+    fn warmth_is_bounded_and_mode_does_not_become_overly_affectionate() {
+        let p = PersonaConfig { warmth: 255, ..PersonaConfig::default() };
+        assert!(p.style_directive(VoiceMode::Concise).contains("warmth (5/5)"));
+        assert!(p.style_directive(VoiceMode::Concise).contains("omit ceremony"));
     }
 
     #[test]
