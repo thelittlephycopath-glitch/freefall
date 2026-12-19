@@ -1,11 +1,10 @@
-//! Rust-native foundations for Freefall's brain migration.
-//!
-//! This crate is independent of the desktop UI. The existing Python brain and
-//! Swift UI remain in place while backend capabilities migrate behind Rust APIs.
-
+//! Rust-native foundations for Freefall's offline-first intelligence runtime.
 pub mod context;
 pub mod output;
 pub mod permissions;
 pub mod provider;
-
 pub mod android_sim;
+pub mod memory;
+pub mod planner;
+pub mod quantized;
+pub mod tokenizer;
