@@ -322,7 +322,8 @@ mod tests {
         let a = train_android_heuristic_100(0xFEE1);
         let b = train_android_heuristic_100(0xFEE1);
         assert_eq!(a.generations.len(), 100);
-        assert_eq!(a.generations, b.generations);\n        assert!(a.generations.windows(2).all(|w| w[1].best_score >= w[0].best_score));
+        assert_eq!(a.generations, b.generations);
+        assert!(a.generations.windows(2).all(|w| w[1].best_score >= w[0].best_score));
         assert_eq!(a.best_policy, b.best_policy);
         assert_eq!(a.scenarios_trained + a.scenarios_held_out, 40);
     }
