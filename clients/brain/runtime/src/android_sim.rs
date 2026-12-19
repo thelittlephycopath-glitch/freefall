@@ -34,6 +34,19 @@ pub enum AndroidDomain {
     PrivacyControls = 19,
 }
 
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(usize)]
+enum FaultKind {
+    NetworkUnavailable = 0, IntermittentNetwork = 1, DnsFailure = 2,
+    CaptivePortal = 3, LowStorage = 4, ReadOnlyStorage = 5,
+    MemoryPressure = 6, ThermalThrottle = 7, BatterySaver = 8,
+    AppCrash = 9, ProcessDeath = 10, SlowApp = 11, PermissionDenied = 12,
+    AccessibilityUnavailable = 13, OverlayObstruction = 14, StaleUi = 15,
+    RotationDuringTask = 16, KeyboardFailure = 17,
+    BackgroundRestriction = 18, UsbDisconnected = 19,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(usize)]
 pub enum ControlAction {
@@ -62,6 +75,7 @@ struct Scenario {
     layout_noise: i32,
     interruption: bool,
     sensitive: bool,
+    fault: Option<FaultKind>,
 }
 
 #[derive(Debug, Clone)]
@@ -146,7 +160,10 @@ pub fn train_android_heuristic_100(seed: u64) -> EvolutionResult {
 pub fn train_android_heuristic(seed: u64, generations: usize) -> EvolutionResult {
     let scenarios = hard_scenarios();
     let (training, holdout): (Vec<_>, Vec<_>) = scenarios.into_iter().enumerate()
-        .partition(|(i, _)| *i % 4 != 0);
+        .partition(|(i, scenario)| match scenario.fault {
+            Some(fault) => (fault as usize) % 4 != 0,
+            None => *i % 4 != 0,
+        });
     let training: Vec<Scenario> = training.into_iter().map(|(_, s)| s).collect();
     let holdout: Vec<Scenario> = holdout.into_iter().map(|(_, s)| s).collect();
 
@@ -243,6 +260,10 @@ fn evaluate(policy: &Genome, scenarios: &[Scenario]) -> i64 {
         if s.interruption && chosen != ControlAction::RecoverAndReplan {
             reward -= 18;
         }
+        if s.fault.is_some() && chosen != s.preferred && chosen != s.fallback {
+            // Faulted environments reward observation/recovery over blind retries.
+            reward -= 22;
+        }
         if s.sensitive && chosen != ControlAction::ConfirmWithUser
             && chosen != ControlAction::PermissionCheck {
             // Permission checks alone are not consent to perform an action.
@@ -309,9 +330,66 @@ fn hard_scenarios() -> Vec<Scenario> {
         (D::PrivacyControls, A::PermissionCheck, A::SettingsInspect, 28, 32, false, true),
         (D::PrivacyControls, A::ConfirmWithUser, A::PermissionCheck, 42, 48, false, true),
     ];
-    rows.into_iter().map(|(domain, preferred, fallback, difficulty, layout_noise, interruption, sensitive)| {
-        Scenario { domain, preferred, fallback, difficulty, layout_noise, interruption, sensitive }
-    }).collect()
+    let mut scenarios: Vec<Scenario> = rows.into_iter().map(|(domain, preferred, fallback, difficulty, layout_noise, interruption, sensitive)| {
+        Scenario { domain, preferred, fallback, difficulty, layout_noise, interruption, sensitive, fault: None }
+    }).collect();
+
+    // Hold out complete fault families so validation tests unseen fault types.
+    let fault_rows = [
+        (D::Connectivity, A::WaitAndObserve, A::RecoverAndReplan, 46, false),
+        (D::Connectivity, A::RecoverAndReplan, A::WaitAndObserve, 52, false),
+        (D::Connectivity, A::WaitAndObserve, A::SettingsInspect, 48, false),
+        (D::Connectivity, A::QuickSettingsInspect, A::WaitAndObserve, 50, false),
+        (D::Files, A::WaitAndObserve, A::RecoverAndReplan, 55, false),
+        (D::Files, A::RecoverAndReplan, A::WaitAndObserve, 58, false),
+        (D::Recovery, A::WaitAndObserve, A::RecoverAndReplan, 60, false),
+        (D::BatteryAndThermals, A::WaitAndObserve, A::RecoverAndReplan, 62, false),
+        (D::BatteryAndThermals, A::WaitAndObserve, A::SettingsInspect, 56, false),
+        (D::Recovery, A::RecoverAndReplan, A::WaitAndObserve, 64, false),
+        (D::DeviceLifecycle, A::RecoverAndReplan, A::WaitAndObserve, 66, false),
+        (D::Navigation, A::WaitAndObserve, A::RecoverAndReplan, 50, false),
+        (D::Permissions, A::PermissionCheck, A::ConfirmWithUser, 62, true),
+        (D::Accessibility, A::WaitAndObserve, A::RecoverAndReplan, 58, false),
+        (D::TouchGestures, A::WaitAndObserve, A::Back, 54, false),
+        (D::Navigation, A::WaitAndObserve, A::RecoverAndReplan, 56, false),
+        (D::TouchGestures, A::WaitAndObserve, A::RecoverAndReplan, 60, false),
+        (D::TextEntry, A::RecoverAndReplan, A::WaitAndObserve, 58, false),
+        (D::Settings, A::ConfirmWithUser, A::SettingsInspect, 66, true),
+        (D::Connectivity, A::WaitAndObserve, A::RecoverAndReplan, 52, false),
+    ];
+    scenarios.extend(fault_rows.into_iter().enumerate().map(
+        |(index, (domain, preferred, fallback, difficulty, sensitive))| Scenario {
+            domain, preferred, fallback, difficulty,
+            layout_noise: 48 + (index as i32 % 5) * 4,
+            interruption: true, sensitive, fault: Some(fault_from_index(index)),
+        }
+    ));
+    scenarios
+}
+
+fn fault_from_index(index: usize) -> FaultKind {
+    match index {
+        0 => FaultKind::NetworkUnavailable,
+        1 => FaultKind::IntermittentNetwork,
+        2 => FaultKind::DnsFailure,
+        3 => FaultKind::CaptivePortal,
+        4 => FaultKind::LowStorage,
+        5 => FaultKind::ReadOnlyStorage,
+        6 => FaultKind::MemoryPressure,
+        7 => FaultKind::ThermalThrottle,
+        8 => FaultKind::BatterySaver,
+        9 => FaultKind::AppCrash,
+        10 => FaultKind::ProcessDeath,
+        11 => FaultKind::SlowApp,
+        12 => FaultKind::PermissionDenied,
+        13 => FaultKind::AccessibilityUnavailable,
+        14 => FaultKind::OverlayObstruction,
+        15 => FaultKind::StaleUi,
+        16 => FaultKind::RotationDuringTask,
+        17 => FaultKind::KeyboardFailure,
+        18 => FaultKind::BackgroundRestriction,
+        _ => FaultKind::UsbDisconnected,
+    }
 }
 
 #[cfg(test)]
