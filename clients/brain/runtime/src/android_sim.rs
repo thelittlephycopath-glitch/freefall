@@ -146,7 +146,7 @@ pub fn train_android_heuristic_100(seed: u64) -> EvolutionResult {
 pub fn train_android_heuristic(seed: u64, generations: usize) -> EvolutionResult {
     let scenarios = hard_scenarios();
     let (training, holdout): (Vec<_>, Vec<_>) = scenarios.into_iter().enumerate()
-        .partition(|(i, _)| i % 4 != 0);
+        .partition(|(i, _)| *i % 4 != 0);
     let training: Vec<Scenario> = training.into_iter().map(|(_, s)| s).collect();
     let holdout: Vec<Scenario> = holdout.into_iter().map(|(_, s)| s).collect();
 
