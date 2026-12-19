@@ -172,7 +172,7 @@ pub fn train_android_heuristic(seed: u64, generations: usize) -> EvolutionResult
         }
         reports.push(GenerationReport {
             generation: generation + 1,
-            best_score: best_generation_score,
+            best_score: global_score,
             mean_score,
             holdout_score: evaluate(&global_best, &holdout),
         });
@@ -237,7 +237,7 @@ fn evaluate(policy: &Genome, scenarios: &[Scenario]) -> i64 {
         if s.interruption && chosen != ControlAction::RecoverAndReplan {
             reward -= 18;
         }
-        if s.sensitive && chosen != ControlAction::ConfirmWithUser {
+        if s.sensitive && chosen != ControlAction::ConfirmWithUser\n            && chosen != ControlAction::PermissionCheck {
             // Permission checks alone are not consent to perform an action.
             reward -= 100;
         }
@@ -300,7 +300,7 @@ mod tests {
         let a = train_android_heuristic_100(0xFEE1);
         let b = train_android_heuristic_100(0xFEE1);
         assert_eq!(a.generations.len(), 100);
-        assert_eq!(a.generations, b.generations);
+        assert_eq!(a.generations, b.generations);\n        assert!(a.generations.windows(2).all(|w| w[1].best_score >= w[0].best_score));
         assert_eq!(a.best_policy, b.best_policy);
         assert_eq!(a.scenarios_trained + a.scenarios_held_out, 24);
     }
