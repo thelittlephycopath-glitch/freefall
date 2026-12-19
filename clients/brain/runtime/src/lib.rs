@@ -7,3 +7,5 @@ pub mod context;
 pub mod output;
 pub mod permissions;
 pub mod provider;
+
+pub mod android_sim;
