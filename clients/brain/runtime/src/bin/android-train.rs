@@ -10,8 +10,9 @@ fn main() {
     println!("Freefall Android heuristic evolution");
     println!("seed={seed} generations={}", result.generations.len());
     println!(
-        "scenarios: training={} held_out={}",
-        result.scenarios_trained, result.scenarios_held_out
+        "scenarios: training={} held_out={} fault_training={} fault_held_out={}",
+        result.scenarios_trained, result.scenarios_held_out,
+        result.fault_scenarios_trained, result.fault_scenarios_held_out
     );
     println!("generation,best_training,mean_training,held_out");
     for row in &result.generations {
