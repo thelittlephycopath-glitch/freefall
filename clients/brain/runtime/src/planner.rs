@@ -10,7 +10,7 @@ impl TaskPlan{
   let mut done=BTreeSet::new();loop{let before=done.len();for s in &self.steps{if s.depends_on.iter().all(|d|done.contains(d)){done.insert(s.id);}}if done.len()==before{break;}}
   if done.len()!=self.steps.len(){return Err("dependency cycle".into());}Ok(())
  }
- pub fn refresh_ready(&mut self){let done=self.steps.iter().filter(|s|s.state==StepState::Completed).map(|s|s.id).collect::<BTreeSet<_>>();for s in &mut self.steps{if s.state==StepState::Pending{s.state=if s.depends_on.iter().all(|d|done.contains(d)){StepState::Ready}else{StepState::Blocked};}}}
+ pub fn refresh_ready(&mut self){let done=self.steps.iter().filter(|s|s.state==StepState::Completed).map(|s|s.id).collect::<BTreeSet<_>>();for s in &mut self.steps{if matches!(s.state,StepState::Pending|StepState::Blocked){s.state=if s.depends_on.iter().all(|d|done.contains(d)){StepState::Ready}else{StepState::Blocked};}}}
  pub fn mark_completed(&mut self,id:u32)->Result<(),String>{let s=self.steps.iter_mut().find(|s|s.id==id).ok_or_else(||format!("unknown step {id}"))?;if !matches!(s.state,StepState::Ready|StepState::Running){return Err("step is not ready".into());}s.state=StepState::Completed;self.refresh_ready();Ok(())}
  pub fn ready_steps(&self)->impl Iterator<Item=&TaskStep>{self.steps.iter().filter(|s|s.state==StepState::Ready)}
  pub fn is_complete(&self)->bool{!self.steps.is_empty()&&self.steps.iter().all(|s|s.state==StepState::Completed)}
