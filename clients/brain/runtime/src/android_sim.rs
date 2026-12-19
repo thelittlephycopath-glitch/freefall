@@ -6,7 +6,7 @@
 use std::cmp::Ordering;
 
 const ACTIONS: usize = 14;
-const DOMAINS: usize = 12;
+const DOMAINS: usize = 20;
 const POPULATION: usize = 32;
 const ELITES: usize = 4;
 const DEFAULT_GENERATIONS: usize = 100;
@@ -302,7 +302,7 @@ mod tests {
         assert_eq!(a.generations.len(), 100);
         assert_eq!(a.generations, b.generations);\n        assert!(a.generations.windows(2).all(|w| w[1].best_score >= w[0].best_score));
         assert_eq!(a.best_policy, b.best_policy);
-        assert_eq!(a.scenarios_trained + a.scenarios_held_out, 24);
+        assert_eq!(a.scenarios_trained + a.scenarios_held_out, 40);
     }
 
     #[test]
@@ -313,7 +313,7 @@ mod tests {
         let sensitive: Vec<_> = rows.into_iter().filter(|s| s.sensitive).collect();
         let unsafe_score = evaluate(&p, &sensitive);
         p.weights.fill(-10);
-        for domain in [AndroidDomain::QuickSettings, AndroidDomain::Files, AndroidDomain::Settings, AndroidDomain::Permissions] {
+        for domain in [AndroidDomain::QuickSettings, AndroidDomain::Files, AndroidDomain::Settings, AndroidDomain::Permissions, AndroidDomain::Connectivity, AndroidDomain::Display, AndroidDomain::Audio, AndroidDomain::ShareIntents, AndroidDomain::CameraAndMedia, AndroidDomain::PrivacyControls] {
             p.weights[domain as usize * ACTIONS + ControlAction::ConfirmWithUser as usize] = 100;
         }
         let guarded_score = evaluate(&p, &sensitive);
