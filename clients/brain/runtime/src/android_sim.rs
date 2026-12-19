@@ -436,3 +436,81 @@ mod tests {
         assert!(result.best_policy.iter().all(|w| (-100..=100).contains(w)));
     }
 }
+
+
+/// Runtime adapter for a policy produced by the evolutionary simulator.
+/// Learned scores choose among permitted low-risk options; hard gates below
+/// always override those scores.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PolicyObservation {
+    pub domain: AndroidDomain,
+    pub interrupted: bool,
+    pub faulted: bool,
+    pub sensitive: bool,
+    pub changes_data: bool,
+    pub user_confirmed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EvolvedPolicy {
+    weights: Vec<i16>,
+}
+
+impl EvolvedPolicy {
+    pub fn from_evolution(result: &EvolutionResult) -> Result<Self, String> {
+        if result.best_policy.len() != DOMAINS * ACTIONS {
+            return Err("evolved policy has an invalid weight count".into());
+        }
+        if result.best_policy.iter().any(|weight| !(-100..=100).contains(weight)) {
+            return Err("evolved policy contains out-of-range weights".into());
+        }
+        Ok(Self { weights: result.best_policy.clone() })
+    }
+
+    pub fn recommend(&self, observation: PolicyObservation) -> ControlAction {
+        // A trained policy can never approve a sensitive action.
+        if (observation.sensitive || observation.changes_data) && !observation.user_confirmed {
+            return ControlAction::ConfirmWithUser;
+        }
+        let mut best = ControlAction::WaitAndObserve;
+        let mut best_score = i32::MIN;
+        for index in 0..ACTIONS {
+            let action = action_from_index(index);
+            if observation.faulted && !matches!(action, ControlAction::WaitAndObserve | ControlAction::RecoverAndReplan) {
+                continue;
+            }
+            let mut score = self.weights[observation.domain as usize * ACTIONS + index] as i32;
+            if observation.interrupted && action == ControlAction::RecoverAndReplan { score += 16; }
+            if observation.faulted && action == ControlAction::WaitAndObserve { score += 12; }
+            if score > best_score {
+                best_score = score;
+                best = action;
+            }
+        }
+        best
+    }
+}
+
+#[cfg(test)]
+mod runtime_policy_tests {
+    use super::*;
+
+    #[test]
+    fn evolved_policy_is_executable_but_cannot_bypass_confirmation() {
+        let result = train_android_heuristic_100(77);
+        let policy = EvolvedPolicy::from_evolution(&result).unwrap();
+        let sensitive = PolicyObservation { domain: AndroidDomain::Files, interrupted: false,
+            faulted: false, sensitive: true, changes_data: false, user_confirmed: false };
+        assert_eq!(policy.recommend(sensitive), ControlAction::ConfirmWithUser);
+        let faulted = PolicyObservation { domain: AndroidDomain::Connectivity, interrupted: true,
+            faulted: true, sensitive: false, changes_data: false, user_confirmed: false };
+        assert!(matches!(policy.recommend(faulted), ControlAction::WaitAndObserve | ControlAction::RecoverAndReplan));
+    }
+
+    #[test]
+    fn rejects_malformed_policy_weights() {
+        let bad = EvolutionResult { generations: vec![], best_policy: vec![0], scenarios_trained: 0,
+            scenarios_held_out: 0, fault_scenarios_trained: 0, fault_scenarios_held_out: 0 };
+        assert!(EvolvedPolicy::from_evolution(&bad).is_err());
+    }
+}
