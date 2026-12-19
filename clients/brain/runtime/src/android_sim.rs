@@ -141,6 +141,8 @@ pub struct EvolutionResult {
     pub best_policy: Vec<i16>,
     pub scenarios_trained: usize,
     pub scenarios_held_out: usize,
+    pub fault_scenarios_trained: usize,
+    pub fault_scenarios_held_out: usize,
 }
 
 impl EvolutionResult {
@@ -218,6 +220,8 @@ pub fn train_android_heuristic(seed: u64, generations: usize) -> EvolutionResult
         best_policy: global_best.weights.to_vec(),
         scenarios_trained: training.len(),
         scenarios_held_out: holdout.len(),
+        fault_scenarios_trained: training.iter().filter(|s| s.fault.is_some()).count(),
+        fault_scenarios_held_out: holdout.iter().filter(|s| s.fault.is_some()).count(),
     }
 }
 
@@ -404,7 +408,10 @@ mod tests {
         assert_eq!(a.generations, b.generations);
         assert!(a.generations.windows(2).all(|w| w[1].best_score >= w[0].best_score));
         assert_eq!(a.best_policy, b.best_policy);
-        assert_eq!(a.scenarios_trained + a.scenarios_held_out, 40);
+        assert_eq!(a.scenarios_trained + a.scenarios_held_out, 60);
+        assert_eq!(a.fault_scenarios_trained, 15);
+        assert_eq!(a.fault_scenarios_held_out, 5);
+        assert_eq!(hard_scenarios().iter().filter(|s| s.fault.is_some()).count(), 20);
     }
 
     #[test]
