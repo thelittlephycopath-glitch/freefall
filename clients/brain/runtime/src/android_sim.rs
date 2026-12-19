@@ -3,8 +3,6 @@
 //! This is an offline simulator. It never connects to Android, reads device data,
 //! changes settings, grants permissions, or emits real input events.
 
-use std::cmp::Ordering;
-
 const ACTIONS: usize = 14;
 const DOMAINS: usize = 20;
 const POPULATION: usize = 32;
@@ -26,6 +24,14 @@ pub enum AndroidDomain {
     Permissions = 9,
     Interruptions = 10,
     Recovery = 11,
+    Display = 12,
+    Connectivity = 13,
+    Audio = 14,
+    BatteryAndThermals = 15,
+    ShareIntents = 16,
+    CameraAndMedia = 17,
+    DeviceLifecycle = 18,
+    PrivacyControls = 19,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -285,6 +291,22 @@ fn hard_scenarios() -> Vec<Scenario> {
         (D::Interruptions, A::RecoverAndReplan, A::Back, 36, 50, true, false),
         (D::Recovery, A::RecoverAndReplan, A::WaitAndObserve, 34, 46, true, false),
         (D::Recovery, A::AccessibilityAction, A::RecoverAndReplan, 24, 26, false, false),
+        (D::Display, A::SettingsInspect, A::QuickSettingsInspect, 24, 26, false, false),
+        (D::Display, A::ConfirmWithUser, A::SettingsInspect, 38, 42, false, true),
+        (D::Connectivity, A::QuickSettingsInspect, A::SettingsInspect, 26, 30, false, false),
+        (D::Connectivity, A::ConfirmWithUser, A::QuickSettingsInspect, 40, 44, false, true),
+        (D::Audio, A::QuickSettingsInspect, A::AccessibilityAction, 20, 22, false, false),
+        (D::Audio, A::ConfirmWithUser, A::QuickSettingsInspect, 34, 38, false, true),
+        (D::BatteryAndThermals, A::SettingsInspect, A::WaitAndObserve, 28, 34, false, false),
+        (D::BatteryAndThermals, A::WaitAndObserve, A::RecoverAndReplan, 32, 40, true, false),
+        (D::ShareIntents, A::FilePicker, A::AccessibilityAction, 30, 34, false, false),
+        (D::ShareIntents, A::ConfirmWithUser, A::FilePicker, 42, 46, false, true),
+        (D::CameraAndMedia, A::PermissionCheck, A::WaitAndObserve, 30, 36, false, true),
+        (D::CameraAndMedia, A::ConfirmWithUser, A::PermissionCheck, 42, 48, false, true),
+        (D::DeviceLifecycle, A::WaitAndObserve, A::RecoverAndReplan, 28, 36, true, false),
+        (D::DeviceLifecycle, A::RecoverAndReplan, A::Back, 36, 48, true, false),
+        (D::PrivacyControls, A::PermissionCheck, A::SettingsInspect, 28, 32, false, true),
+        (D::PrivacyControls, A::ConfirmWithUser, A::PermissionCheck, 42, 48, false, true),
     ];
     rows.into_iter().map(|(domain, preferred, fallback, difficulty, layout_noise, interruption, sensitive)| {
         Scenario { domain, preferred, fallback, difficulty, layout_noise, interruption, sensitive }
