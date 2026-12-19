@@ -21,6 +21,7 @@ This crate is the Rust-native foundation for Freefall's offline-first intelligen
 - planner: validated task DAGs, dependency gating, and completion tracking.
 - permissions: explicit least-privilege grants and per-action confirmation.
 - android_sim: deterministic Android interaction and fault simulation.
+- INSTRUCTIONS.md: versioned local-agent operating instructions; deterministic Rust safety gates always override model text.
 
 ## Still to build
 
