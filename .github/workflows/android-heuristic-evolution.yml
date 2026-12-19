@@ -1,0 +1,62 @@
+name: Android heuristic evolution
+
+on:
+  push:
+    branches: [rust-rewrite]
+    paths:
+      - "clients/brain/runtime/**"
+      - ".github/workflows/android-heuristic-evolution.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-heuristic-evolution-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  evolve:
+    name: 12 x 100-generation offline simulation
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: rust-rewrite
+          persist-credentials: false
+
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.98.1 --profile minimal --no-self-update
+          rustup default 1.98.1
+
+      - name: Compile and run simulator tests
+        run: cargo test --locked --manifest-path clients/Cargo.toml -p freefall-brain-runtime
+
+      - name: Run 12 deterministic evolutionary rounds
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p android-evolution-results
+          printf 'round,seed,best_held_out_score\n' > android-evolution-results/summary.csv
+          for round in $(seq 1 12); do
+            seed=$((65249 + round * 7919))
+            echo "===== ROUND ${round}/12 seed=${seed} ====="
+            cargo run --release --locked --manifest-path clients/Cargo.toml \
+              -p freefall-brain-runtime --bin android-train -- "${seed}" \
+              | tee "android-evolution-results/round-${round}.csv"
+            score=$(grep '^best_held_out_score=' "android-evolution-results/round-${round}.csv" | tail -n 1 | cut -d= -f2)
+            test -n "${score}"
+            printf '%s,%s,%s\n' "${round}" "${seed}" "${score}" >> android-evolution-results/summary.csv
+          done
+          cat android-evolution-results/summary.csv
+
+      - name: Preserve all generation traces
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-heuristic-12-rounds
+          path: android-evolution-results/
+          if-no-files-found: error
+          retention-days: 30
