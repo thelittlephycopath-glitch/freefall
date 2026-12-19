@@ -15,8 +15,8 @@ Run from `clients/` with `cargo test --locked -p freefall-brain-runtime`.
 ## Android heuristic evolution (offline simulation)
 
 - `android_sim` runs a seeded, deterministic evolutionary search for exactly 100 generations by default.
-- The hard scenario suite covers navigation, app switching, gestures, text entry, accessibility, notifications, quick settings, files, settings, permissions, display, connectivity, audio, battery/thermals, share intents, camera/media permissions, device lifecycle, privacy controls, interruptions, and recovery.
-- Each domain has independent action weights. A held-out set is kept separate from the training set and reported every generation.
+- The 60-scenario suite covers 20 Android interaction domains plus 20 explicit fault families: unavailable/intermittent networks, DNS and captive-portal failures, low or read-only storage, memory pressure, thermal throttling, battery saver, app crashes, process death, slow apps, permission denial, unavailable accessibility, obstructing overlays, stale UI, rotation, keyboard failure, background restrictions, and disconnected USB. Fault scenarios use a fault-family holdout split: 15 fault classes are represented in training and 5 complete classes are held out for generalization checks.
+- Each domain has independent action weights. A held-out set is kept separate from the training set and reported every generation; the fault split holds out entire fault classes rather than near-duplicate rows.
 - Permission-sensitive scenarios apply a hard confirmation penalty outside the learned policy. The optimizer cannot remove or tune this guard.
 - This is synthetic training only: it has no Android bridge and cannot inspect a phone, access user data, change settings, grant permissions, or issue input.
 
