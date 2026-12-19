@@ -8,3 +8,5 @@ pub mod memory;
 pub mod planner;
 pub mod quantized;
 pub mod tokenizer;
+pub mod search;
+pub mod voice;
