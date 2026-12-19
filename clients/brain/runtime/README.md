@@ -1,32 +1,35 @@
 # Freefall Rust brain runtime
 
-This crate is the first Rust-native layer in the incremental brain rewrite. It is separate from the desktop UI and does not modify the Swift/macOS, Windows, or Linux presentation layers.
+This crate is the Rust-native foundation for Freefall's offline-first intelligence runtime. The Android controller, planner, local knowledge store, tokenizer, and model kernels are being built as independent Rust modules. The existing Python brain remains a compatibility path during migration; the UI is unchanged.
 
-- **Provider router:** capability-aware asynchronous provider interface, free-tier preference, deterministic priority, and fallback on provider-specific failures. DSH can be added as an adapter once its exact plugin protocol is confirmed.
-- **Permissions:** explicit per-capability grants, revocation, and per-action confirmation for higher-impact operations. No capability is granted implicitly.
-- **Context pipeline:** pluggable local transforms, accepts only size reductions, stores exact originals before returning recovery handles, and preserves content on transform failure.
-- **Output policy:** concise prose and minimal-engineering modes. These policies do not rewrite safety decisions, structured payloads, or command streams.
+## Design rules
 
-The current Python brain remains the compatibility implementation. Migrate one subsystem at a time, add parity tests against existing behavior, then switch its call site. Do not remove the Python path until parity and end-to-end tests pass.
+- **No DSH and no required cloud model.** The primary inference path is a locally stored model. Optional online capabilities, if ever added, must be opt-in and cannot be required for core operation.
+- **Rust-native core.** Tokenization, quantized tensor kernels, retrieval, task planning, permissions, and Android action orchestration are implemented in Rust. No third-party neural-network runtime is required.
+- **4-bit model target.** The model will use packed signed INT4 weights with per-group or per-row scales. The current quantized module is a tested matrix primitive, not yet a complete transformer or trained language model.
+- **Small model, external knowledge.** The model handles language, reasoning, conversation, and planning. A local notebook and search index supply facts and procedures so the model does not need to memorize every technical topic.
+- **Linked notebook memory.** Notes have stable IDs, tags, and graph links. Retrieval uses a deterministic inverted index and bounded graph expansion; ordinary exact-term lookup does not invoke the language model.
+- **Task decomposition.** The model proposes structured steps; Rust validates dependency graphs and tracks readiness/completion. The planner does not silently execute sensitive actions.
+- **Independent safety boundary.** Permission grants, per-action confirmation, and deny rules remain deterministic and outside model weights. Learned policies cannot weaken them.
+- **Evidence first.** Simulator results are not device results. Model size, RAM, latency, battery, retrieval quality, and task success must be measured on supported Android devices before performance claims.
 
-Run from `clients/` with `cargo test --locked -p freefall-brain-runtime`.
+## Current Rust primitives
 
+- tokenizer: byte-fallback tokenizer with greedy vocabulary tokens and round-trip tests.
+- quantized: packed signed INT4 matrix storage and a dependency-free matrix-vector kernel.
+- memory: local inverted-index search and bounded linked-note traversal.
+- planner: validated task DAGs, dependency gating, and completion tracking.
+- permissions: explicit least-privilege grants and per-action confirmation.
+- android_sim: deterministic Android interaction and fault simulation.
 
-## Android heuristic evolution (offline simulation)
+## Still to build
 
-- `android_sim` runs a seeded, deterministic evolutionary search for exactly 100 generations by default.
-- The 60-scenario suite covers 20 Android interaction domains plus 20 explicit fault families: unavailable/intermittent networks, DNS and captive-portal failures, low or read-only storage, memory pressure, thermal throttling, battery saver, app crashes, process death, slow apps, permission denial, unavailable accessibility, obstructing overlays, stale UI, rotation, keyboard failure, background restrictions, and disconnected USB. Fault scenarios use a fault-family holdout split: 15 fault classes are represented in training and 5 complete classes are held out for generalization checks.
-- Each domain has independent action weights. A held-out set is kept separate from the training set and reported every generation; the fault split holds out entire fault classes rather than near-duplicate rows.
-- Permission-sensitive scenarios apply a hard confirmation penalty outside the learned policy. The optimizer cannot remove or tune this guard.
-- This is synthetic training only: it has no Android bridge and cannot inspect a phone, access user data, change settings, grant permissions, or issue input.
+1. Trainable small transformer: embeddings, attention, normalization, feed-forward layers, KV cache, sampling, and streaming decode.
+2. Rust training pipeline: dataset validation, batching, loss, gradients, optimizer, checkpointing, and reproducible evaluation.
+3. Tokenizer vocabulary trainer and versioned model bundle format.
+4. Durable notebook pack format: deduplicated strings, compressed payloads, checksums, atomic writes, and migrations.
+5. Hybrid retrieval: exact inverted index, prefix/fuzzy lookup, phrase matching, and graph expansion.
+6. Model-guided planner that emits a typed plan, asks when uncertain, and verifies each step's result.
+7. Android on-device bridge, followed by emulator and real-device fault testing with explicit permissions.
 
-Run with `cargo test --locked -p freefall-brain-runtime`. To invoke the experiment from a Rust caller, use `train_android_heuristic_100(seed)`; inspect `EvolutionResult.generations` for per-generation training and holdout scores. No claim of Android-device performance should be made until a separately authorized on-device test suite validates it.
-
-
-Run the 100-generation experiment and print a CSV-style score trace:
-
-```sh
-cargo run --release --locked -p freefall-brain-runtime --bin android-train -- 65249
-```
-
-The optional argument is the deterministic seed. This command trains only against the bundled synthetic scenarios; it does not train on a connected phone.
+Run from clients/ with: cargo test --locked -p freefall-brain-runtime
