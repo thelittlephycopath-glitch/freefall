@@ -21,3 +21,12 @@ Run from `clients/` with `cargo test --locked -p freefall-brain-runtime`.
 - This is synthetic training only: it has no Android bridge and cannot inspect a phone, access user data, change settings, grant permissions, or issue input.
 
 Run with `cargo test --locked -p freefall-brain-runtime`. To invoke the experiment from a Rust caller, use `train_android_heuristic_100(seed)`; inspect `EvolutionResult.generations` for per-generation training and holdout scores. No claim of Android-device performance should be made until a separately authorized on-device test suite validates it.
+
+
+Run the 100-generation experiment and print a CSV-style score trace:
+
+```sh
+cargo run --release --locked -p freefall-brain-runtime --bin android-train -- 65249
+```
+
+The optional argument is the deterministic seed. This command trains only against the bundled synthetic scenarios; it does not train on a connected phone.
