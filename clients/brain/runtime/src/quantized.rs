@@ -34,6 +34,6 @@ impl Q4Matrix {
 }
 #[cfg(test)] mod tests {
     use super::*;
-    #[test] fn q4_kernel_approximates_f32(){let m=Q4Matrix::from_f32(2,3,&[1.0,-2.0,0.5,0.0,0.0,0.0]).unwrap();let y=m.matvec(&[2.0,1.0,2.0]).unwrap();assert!((y[0]).abs()<0.5);assert_eq!(y[1],0.0);assert!(m.packed_bytes()<24);}
+    #[test] fn q4_kernel_approximates_f32(){let m=Q4Matrix::from_f32(2,3,&[1.0,-2.0,0.5,0.0,0.0,0.0]).unwrap();let y=m.matvec(&[2.0,1.0,2.0]).unwrap();assert!((y[0]-1.0).abs()<0.5);assert_eq!(y[1],0.0);assert!(m.packed_bytes()<24);}
     #[test] fn rejects_bad_width(){let m=Q4Matrix::from_f32(1,2,&[1.0,2.0]).unwrap();assert!(m.matvec(&[1.0]).is_err());}
 }
